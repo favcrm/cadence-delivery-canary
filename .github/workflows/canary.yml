@@ -1,0 +1,32 @@
+name: Canary CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  merge_group:
+
+permissions:
+  contents: read
+
+jobs:
+  canary-fixture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Verify the repository is synthetic only
+        shell: bash
+        run: |
+          unexpected=$(git ls-files -- . ':!.github/workflows/canary.yml' ':!README.md' ':!canary.txt')
+          if [[ -n "$unexpected" ]]; then
+            printf 'Unexpected tracked files:\n%s\n' "$unexpected" >&2
+            exit 1
+          fi
+          # The initial main push has no marker. Pull requests and merge groups must have it.
+          if [[ "$GITHUB_EVENT_NAME" == push && ! -e canary.txt ]]; then
+            exit 0
+          fi
+          printf 'activity-delivery-canary-v1\n' | cmp - canary.txt
